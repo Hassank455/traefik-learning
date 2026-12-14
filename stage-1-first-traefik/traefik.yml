@@ -1,0 +1,47 @@
+# =====================================================================
+# traefik.yml  -  Static configuration
+# =====================================================================
+# Traefik reads this file only ONCE, when it starts.
+# After any change here you must restart it:   docker compose restart traefik
+#
+# The rule to remember:
+#   - Static  (this file)        = ports (entryPoints) + config sources (providers) + logs + dashboard
+#   - Dynamic (labels / files)   = routers + middlewares + services  -> change live, no restart
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# entryPoints = the "doors" Traefik listens on
+# ---------------------------------------------------------------------
+entryPoints:
+  web:                 # The door's name. You choose it, and use it later in routers.
+    address: ":80"     # Listen on port 80 (HTTP) on all network interfaces.
+
+# ---------------------------------------------------------------------
+# providers = where Traefik gets its routes (the dynamic config) from
+# ---------------------------------------------------------------------
+providers:
+  docker:
+    # Traefik talks to Docker through /var/run/docker.sock (see compose.yml)
+    # and reads the labels of every container.
+    #
+    # exposedByDefault: false  <- very important for security:
+    #   Traefik only routes to a container that has the label  traefik.enable=true
+    #   If you set this to true, EVERY running container becomes public automatically.
+    exposedByDefault: false
+
+# ---------------------------------------------------------------------
+# api / dashboard = the web UI where you see routers and services
+# ---------------------------------------------------------------------
+api:
+  dashboard: true      # Turn on the dashboard.
+  # insecure: true opens the dashboard on port 8080 with NO protection.
+  # Fine for learning on your laptop, never in production (we protect it in Stage 5).
+  insecure: true
+
+# ---------------------------------------------------------------------
+# log = logs of Traefik itself (not the request logs; those are called accessLog)
+# ---------------------------------------------------------------------
+log:
+  # Levels: DEBUG, INFO, WARN, ERROR
+  # Try DEBUG in the exercises to see what happens when a container starts or stops.
+  level: INFO

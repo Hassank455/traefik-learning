@@ -1,0 +1,62 @@
+# =====================================================================
+# compose.yml  -  Stage 1: your first Traefik
+# =====================================================================
+# Start:   docker compose up -d
+# Stop:    docker compose down
+#
+# Two services:
+#   1) traefik  -> the reverse proxy (the front door)
+#   2) whoami   -> a tiny test app that prints back the request it received
+# =====================================================================
+
+services:
+
+  # -------------------------------------------------------------------
+  # 1) Traefik
+  # -------------------------------------------------------------------
+  traefik:
+    image: traefik:v3.8          # Always pin a version. Do not use "latest".
+
+    ports:
+      # "port on your machine : port inside the container"
+      - "80:80"                  # The entryPoint named "web" (defined in traefik.yml)
+      - "8080:8080"              # The dashboard -> http://localhost:8080/dashboard/
+
+    volumes:
+      # Put the static config where Traefik looks for it by default.
+      # :ro = read-only, the container cannot change the file.
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+
+      # The Docker socket is how Traefik sees which containers are running,
+      # reads their labels, and notices at once when a container starts or stops.
+      # Security note: whoever has the socket controls all of Docker. (We secure it in Stage 7.)
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # -------------------------------------------------------------------
+  # 2) whoami  -  the app we want to reach through Traefik
+  # -------------------------------------------------------------------
+  whoami:
+    image: traefik/whoami
+    # Notice: no "ports" here! The container is NOT exposed on your machine directly.
+    # The only way in is through Traefik. That is the whole idea of a reverse proxy.
+
+    labels:
+      # Labels are the dynamic config (the Docker provider reads them).
+      # General shape:  traefik.<http|tcp|udp>.<routers|services|middlewares>.<name>.<option>=<value>
+
+      # (a) Allow Traefik to handle this container
+      #     (required, because we set exposedByDefault: false)
+      - traefik.enable=true
+
+      # (b) A router named "whoami": any request whose Host is whoami.localhost comes here.
+      #     Notice the backticks ` ` around the domain: that is the syntax inside rules.
+      - traefik.http.routers.whoami.rule=Host(`whoami.localhost`)
+
+      # (c) This router only listens on the entryPoint named "web" (port 80)
+      - traefik.http.routers.whoami.entrypoints=web
+
+      # (d) Where is the service?
+      #     We did not write one, because Traefik creates a service for this container
+      #     automatically, using the port the image EXPOSEs (here 80).
+      #     If the image exposes more than one port, you must set it yourself:
+      # - traefik.http.services.whoami.loadbalancer.server.port=80

@@ -1,0 +1,15 @@
+# Let's Encrypt storage: holds private keys, never commit
+acme.json
+letsencrypt/
+
+# Local TLS certificates
+certs/*.pem
+*.key
+
+# Secrets
+.env
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

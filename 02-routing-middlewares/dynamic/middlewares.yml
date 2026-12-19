@@ -1,0 +1,33 @@
+# =====================================================================
+# dynamic/middlewares.yml  -  Dynamic config read by the File provider
+# =====================================================================
+# Saved changes apply live (watch: true). No restart.
+# Anything defined here is referenced as  <name>@file
+# =====================================================================
+
+http:
+  middlewares:
+
+    # headers: add or remove HTTP headers on the request or the response
+    security-headers:
+      headers:
+        frameDeny: true              # response: X-Frame-Options: DENY (no iframes)
+        contentTypeNosniff: true     # response: X-Content-Type-Options: nosniff
+        customRequestHeaders:
+          X-Learning: "stage-2"      # the APP receives this header (see it in whoami)
+        customResponseHeaders:
+          X-Powered-By: ""           # an empty value REMOVES the header
+
+    # rateLimit: allow on average 5 requests per second, with bursts up to 10.
+    # Extra requests get "429 Too Many Requests".
+    slow-down:
+      rateLimit:
+        average: 5
+        burst: 10
+
+    # chain: group several middlewares under one name, run in this order.
+    admin-protect:
+      chain:
+        middlewares:
+          - slow-down          # same provider, so no @file needed here
+          - security-headers

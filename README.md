@@ -9,8 +9,8 @@ The full plan: [PLAN.md](PLAN.md)
 ## Stages
 
 ### Level 1: Fundamentals
-- [ ] [01-first-traefik](01-first-traefik): reverse proxy, static vs dynamic config, entryPoints, providers, labels, routers, services, dashboard
-- [ ] 02: Routing rules and middlewares, the File provider
+- [x] [01-first-traefik](01-first-traefik): reverse proxy, static vs dynamic config, entryPoints, providers, labels, routers, services, dashboard
+- [ ] [02-routing-middlewares](02-routing-middlewares): routing rules, middlewares, the File provider, `@docker` vs `@file`
 - [ ] 03: HTTPS and Let's Encrypt
 
 ### Level 2: Traffic and visibility

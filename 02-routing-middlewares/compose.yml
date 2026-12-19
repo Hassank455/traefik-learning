@@ -1,0 +1,81 @@
+# =====================================================================
+# compose.yml  -  Stage 2: routing rules and middlewares
+# =====================================================================
+# One host, app.localhost, split into routes by path and header:
+#
+#   app.localhost/api/...                        -> api    (strip /api + security headers)
+#   app.localhost/api/... + header X-Version:beta -> beta   (same path, header decides)
+#   app.localhost/admin                          -> admin  (password + rate limit)
+#   legacy.localhost                             -> legacy (route written in a FILE, not labels)
+# =====================================================================
+
+services:
+
+  traefik:
+    image: traefik:v3.8
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      # NEW: the folder the File provider watches (see traefik.yml)
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # -------------------------------------------------------------------
+  # api: app.localhost/api/...
+  # -------------------------------------------------------------------
+  api:
+    image: traefik/whoami
+    labels:
+      - traefik.enable=true
+      # Two matchers joined with && (AND): the host AND the path must match.
+      - traefik.http.routers.api.rule=Host(`app.localhost`) && PathPrefix(`/api`)
+      - traefik.http.routers.api.entrypoints=web
+
+      # Middlewares run in the order you list them, before the request reaches the app.
+      #   api-strip@docker        -> defined below in these labels
+      #   security-headers@file   -> defined in dynamic/middlewares.yml
+      # The @suffix says which provider the middleware lives in.
+      - traefik.http.routers.api.middlewares=api-strip@docker,security-headers@file
+
+      # Define a stripPrefix middleware named "api-strip":
+      # /api/users reaches the app as /users. The app never knows about /api.
+      - traefik.http.middlewares.api-strip.stripprefix.prefixes=/api
+
+  # -------------------------------------------------------------------
+  # beta: same path as "api", but only when the header X-Version: beta is sent
+  # -------------------------------------------------------------------
+  beta:
+    image: traefik/whoami
+    labels:
+      - traefik.enable=true
+      # This rule is LONGER than the api rule, so it wins when both match.
+      - traefik.http.routers.beta.rule=Host(`app.localhost`) && PathPrefix(`/api`) && Header(`X-Version`, `beta`)
+      - traefik.http.routers.beta.entrypoints=web
+      # A middleware from another container's labels can be reused by name.
+      - traefik.http.routers.beta.middlewares=api-strip@docker
+
+  # -------------------------------------------------------------------
+  # admin: app.localhost/admin, protected by a password and a rate limit
+  # -------------------------------------------------------------------
+  admin:
+    image: traefik/whoami
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.admin.rule=Host(`app.localhost`) && PathPrefix(`/admin`)
+      - traefik.http.routers.admin.entrypoints=web
+      # admin-protect@file is a CHAIN (in dynamic/middlewares.yml) = rate limit + headers.
+      - traefik.http.routers.admin.middlewares=admin-auth@docker,admin-protect@file
+
+      # basicAuth middleware. Login: test / test (learning only!)
+      # The hash was made with:  openssl passwd -apr1 test
+      # Every $ in the hash is written as $$ because Compose uses $ for variables.
+      - traefik.http.middlewares.admin-auth.basicauth.users=test:$$apr1$$N6GyS4Ir$$BViyq3m.GPw4Aq2iWhLoa/
+
+  # -------------------------------------------------------------------
+  # legacy: NO Traefik labels at all.
+  # Its route is written in dynamic/routes.yml (File provider) instead.
+  # -------------------------------------------------------------------
+  legacy:
+    image: traefik/whoami

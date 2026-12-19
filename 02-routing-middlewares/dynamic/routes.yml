@@ -1,0 +1,26 @@
+# =====================================================================
+# dynamic/routes.yml  -  A full router + service written in a file
+# =====================================================================
+# With labels, Traefik builds the service from the container for you.
+# In a file you write everything yourself, including the server URL.
+# This is how you route to things that are NOT Docker containers
+# (another machine, a VM, an app running on your Mac).
+# =====================================================================
+
+http:
+  routers:
+    legacy:
+      rule: Host(`legacy.localhost`)
+      entryPoints:
+        - web
+      service: legacy-service        # the service below
+      middlewares:
+        - security-headers           # from middlewares.yml (same provider)
+
+  services:
+    legacy-service:
+      loadBalancer:
+        servers:
+          # "legacy" is the container name in compose.yml.
+          # Docker's internal DNS turns it into the container's IP.
+          - url: "http://legacy:80"

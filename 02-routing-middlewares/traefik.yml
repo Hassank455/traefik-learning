@@ -1,0 +1,28 @@
+# =====================================================================
+# traefik.yml  -  Static configuration (Stage 2)
+# =====================================================================
+# Same as Stage 1, plus ONE new thing: a second provider, the File provider.
+# Remember: changes in this file need a restart:  docker compose restart traefik
+# =====================================================================
+
+entryPoints:
+  web:
+    address: ":80"
+
+providers:
+  # Provider 1: Docker labels (same as Stage 1)
+  docker:
+    exposedByDefault: false
+
+  # Provider 2 (NEW): the File provider
+  # Traefik reads every .yml file in this folder as dynamic config.
+  file:
+    directory: /etc/traefik/dynamic   # the ./dynamic folder, mounted in compose.yml
+    watch: true                       # reload on save, no restart needed
+
+api:
+  dashboard: true
+  insecure: true      # learning only, never in production
+
+log:
+  level: INFO

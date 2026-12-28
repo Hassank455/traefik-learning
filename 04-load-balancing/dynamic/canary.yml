@@ -1,0 +1,27 @@
+# =====================================================================
+# dynamic/canary.yml  -  Weighted round robin (canary release)
+# =====================================================================
+# A "weighted" service is a service made of OTHER services.
+# Traefik sends each request to one of them, following the weights.
+# Change the weights and save: the new split applies at once.
+#
+#   9 / 1   -> canary (try v2 on 10% of users)
+#   5 / 5   -> half and half
+#   0 / 1   -> everyone on v2 (blue-green switch done)
+# =====================================================================
+
+http:
+  routers:
+    shop:
+      rule: Host(`shop.localhost`)
+      entryPoints: [web]
+      service: shop-canary
+
+  services:
+    shop-canary:
+      weighted:
+        services:
+          - name: shop-v1@docker      # defined by labels in compose.yml
+            weight: 9
+          - name: shop-v2@docker
+            weight: 1

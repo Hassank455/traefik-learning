@@ -1,0 +1,79 @@
+# =====================================================================
+# compose.yml  -  Stage 4: load balancing, health checks, sticky, canary
+# =====================================================================
+#   app.localhost      -> 3 copies, round robin, health checks, retry + circuit breaker
+#   sticky.localhost   -> the same 3 copies, but each user sticks to one copy (cookie)
+#   shop.localhost     -> canary: 90% to shop-v1, 10% to shop-v2   (dynamic/canary.yml)
+#   mirror.localhost   -> answers from v1, sends a COPY of 20% to v2 (dynamic/mirroring.yml)
+# =====================================================================
+
+services:
+
+  traefik:
+    image: traefik:v3.8
+    ports:
+      - "80:80"
+      - "8080:8080"
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  # -------------------------------------------------------------------
+  # app: 3 copies of the same container
+  # -------------------------------------------------------------------
+  app:
+    image: traefik/whoami
+    deploy:
+      replicas: 3                 # Compose starts 3 containers: app-1, app-2, app-3
+    labels:
+      - traefik.enable=true
+
+      # ---- Router 1: normal load balancing ----
+      - traefik.http.routers.app.rule=Host(`app.localhost`)
+      - traefik.http.routers.app.entrypoints=web
+      # This container defines TWO services (app and app-sticky),
+      # so every router must say which one it uses.
+      - traefik.http.routers.app.service=app
+      # retry + circuit breaker, defined in dynamic/resilience.yml
+      - traefik.http.routers.app.middlewares=resilient@file
+
+      # ---- Service "app" ----
+      - traefik.http.services.app.loadbalancer.server.port=80
+      # Health check: every 5s Traefik calls GET /health on EACH copy.
+      # A copy that fails (not 2xx/3xx, or no answer in 2s) is removed
+      # from the pool until it passes again.
+      - traefik.http.services.app.loadbalancer.healthcheck.path=/health
+      - traefik.http.services.app.loadbalancer.healthcheck.interval=5s
+      - traefik.http.services.app.loadbalancer.healthcheck.timeout=2s
+
+      # ---- Router 2 + Service "app-sticky": sticky sessions ----
+      - traefik.http.routers.sticky.rule=Host(`sticky.localhost`)
+      - traefik.http.routers.sticky.entrypoints=web
+      - traefik.http.routers.sticky.service=app-sticky
+      - traefik.http.services.app-sticky.loadbalancer.server.port=80
+      # On the first answer, Traefik sets a cookie that names the copy.
+      # Next requests that send this cookie go to the SAME copy.
+      - traefik.http.services.app-sticky.loadbalancer.sticky.cookie.name=app_sticky
+      - traefik.http.services.app-sticky.loadbalancer.sticky.cookie.httponly=true
+
+  # -------------------------------------------------------------------
+  # shop-v1 and shop-v2: two VERSIONS of the same app.
+  # They only define services here. The routers that use them
+  # (canary and mirroring) are in the dynamic/ folder.
+  # -------------------------------------------------------------------
+  shop-v1:
+    image: traefik/whoami
+    # --name prints "Name: shop-v1" in every answer, so you can see the version.
+    # --verbose logs every request it receives (useful for mirroring).
+    command: ["--name", "shop-v1", "--verbose"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.shop-v1.loadbalancer.server.port=80
+
+  shop-v2:
+    image: traefik/whoami
+    command: ["--name", "shop-v2", "--verbose"]
+    labels:
+      - traefik.enable=true
+      - traefik.http.services.shop-v2.loadbalancer.server.port=80

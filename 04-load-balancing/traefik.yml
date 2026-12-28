@@ -1,0 +1,25 @@
+# =====================================================================
+# traefik.yml  -  Static configuration (Stage 4: load balancing)
+# =====================================================================
+# Plain HTTP on :80 again, to keep the focus on load balancing.
+# (In a real app you would combine this with Stage 3's HTTPS.)
+# =====================================================================
+
+entryPoints:
+  web:
+    address: ":80"
+
+providers:
+  docker:
+    exposedByDefault: false
+  file:
+    # canary.yml, mirroring.yml and resilience.yml live here
+    directory: /etc/traefik/dynamic
+    watch: true
+
+api:
+  dashboard: true
+  insecure: true        # learning only
+
+log:
+  level: INFO

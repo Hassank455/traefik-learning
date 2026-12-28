@@ -1,0 +1,33 @@
+# =====================================================================
+# dynamic/resilience.yml  -  Retry and circuit breaker
+# =====================================================================
+
+http:
+  middlewares:
+
+    # retry: if a copy cannot be reached (network error), try again,
+    # up to 3 times, possibly on another copy. The user sees no error.
+    # Note: it does NOT retry when the app answers with a 500.
+    retry-3:
+      retry:
+        attempts: 3
+        initialInterval: 100ms
+
+    # circuitBreaker: if the service is clearly broken, stop sending it
+    # requests for a while and answer 503 at once. This gives the app
+    # time to recover instead of drowning it in more requests.
+    #   - more than 30% network errors, OR
+    #   - more than 25% of answers are 5xx
+    stop-when-broken:
+      circuitBreaker:
+        expression: "NetworkErrorRatio() > 0.30 || ResponseCodeRatio(500, 600, 0, 600) > 0.25"
+        checkPeriod: 1s          # how often the expression is checked
+        fallbackDuration: 10s    # how long the circuit stays open (503s)
+        recoveryDuration: 10s    # then traffic comes back slowly
+
+    # chain them: the breaker first, then retry
+    resilient:
+      chain:
+        middlewares:
+          - stop-when-broken
+          - retry-3

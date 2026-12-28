@@ -1,0 +1,23 @@
+# =====================================================================
+# dynamic/mirroring.yml  -  Traffic mirroring (shadow traffic)
+# =====================================================================
+# Every request goes to the main service, and the CLIENT gets its answer.
+# A copy of some requests is ALSO sent to the mirror. The mirror's answer
+# is thrown away, so users never see it.
+# Use it to test a new version with real traffic, with zero risk.
+# =====================================================================
+
+http:
+  routers:
+    mirror:
+      rule: Host(`mirror.localhost`)
+      entryPoints: [web]
+      service: shop-mirror
+
+  services:
+    shop-mirror:
+      mirroring:
+        service: shop-v1@docker       # the main service: answers the client
+        mirrors:
+          - name: shop-v2@docker      # gets a copy...
+            percent: 20               # ...of 20% of the requests

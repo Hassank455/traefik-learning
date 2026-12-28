@@ -1,0 +1,43 @@
+# =====================================================================
+# production/traefik.yml  -  Real HTTPS with Let's Encrypt
+# =====================================================================
+# Needs: a server with a public IP, ports 80 and 443 open,
+#        and a domain (A record) pointing to that IP.
+# Replace example.com and you@example.com with your own values.
+# =====================================================================
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+  websecure:
+    address: ":443"
+
+providers:
+  docker:
+    exposedByDefault: false
+
+# certificatesResolvers = "how to GET certificates automatically".
+# You give it a name ("le" here) and use that name on routers.
+certificatesResolvers:
+  le:
+    acme:                                  # ACME = the protocol Let's Encrypt speaks
+      email: you@example.com               # expiry warnings are sent here
+      storage: /letsencrypt/acme.json      # certificates + private keys are saved here
+
+      # STAGING first! Real Let's Encrypt allows only a few failed tries per hour.
+      # Staging certificates are not trusted by browsers, but they prove your setup works.
+      # When it works: delete this line, delete acme.json, restart.
+      caServer: https://acme-staging-v02.api.letsencrypt.org/directory
+
+      # HTTP-01 challenge: Let's Encrypt checks you own the domain by calling
+      # http://<your-domain>/.well-known/acme-challenge/<token> on port 80.
+      httpChallenge:
+        entryPoint: web
+
+log:
+  level: INFO

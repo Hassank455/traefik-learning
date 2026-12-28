@@ -1,0 +1,42 @@
+# =====================================================================
+# compose.yml  -  Stage 3: HTTPS on your laptop with mkcert certificates
+# =====================================================================
+# Before the first start, create the certificate (see README):
+#   mkcert -cert-file certs/local.pem -key-file certs/local-key.pem whoami.localhost app.localhost localhost
+# =====================================================================
+
+services:
+
+  traefik:
+    image: traefik:v3.8
+    ports:
+      - "80:80"          # only used to redirect to https
+      - "443:443"        # NEW: https
+      - "8080:8080"      # dashboard
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./dynamic:/etc/traefik/dynamic:ro
+      # NEW: the certificate files (read-only)
+      - ./certs:/certs:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  whoami:
+    image: traefik/whoami
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.whoami.rule=Host(`whoami.localhost`)
+
+      # The router listens ONLY on websecure (443).
+      # A request on :80 never reaches it: the web entryPoint redirects it first.
+      - traefik.http.routers.whoami.entrypoints=websecure
+
+      # Explicit TLS on the router. Not strictly needed here, because the
+      # websecure entryPoint already turns TLS on, but it makes the intent clear.
+      - traefik.http.routers.whoami.tls=true
+
+      # Add the HSTS header from dynamic/tls.yml
+      - traefik.http.routers.whoami.middlewares=hsts@file
+
+      # Notice: whoami itself still speaks plain HTTP on port 80.
+      # Traefik decrypts the request (TLS termination) and forwards plain HTTP
+      # inside the Docker network. The app needs no certificate at all.

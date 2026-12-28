@@ -10,8 +10,8 @@ The full plan: [PLAN.md](PLAN.md)
 
 ### Level 1: Fundamentals
 - [x] [01-first-traefik](01-first-traefik): reverse proxy, static vs dynamic config, entryPoints, providers, labels, routers, services, dashboard
-- [ ] [02-routing-middlewares](02-routing-middlewares): routing rules, middlewares, the File provider, `@docker` vs `@file`
-- [ ] 03: HTTPS and Let's Encrypt
+- [x] [02-routing-middlewares](02-routing-middlewares): routing rules, middlewares, the File provider, `@docker` vs `@file`
+- [ ] [03-https](03-https): TLS termination, websecure + redirect, mkcert certificates, Let's Encrypt (ACME), TLS options, HSTS
 
 ### Level 2: Traffic and visibility
 - [ ] 04: Load balancing, health checks, sticky sessions, canary releases

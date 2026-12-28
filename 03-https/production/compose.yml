@@ -1,0 +1,35 @@
+# =====================================================================
+# production/compose.yml  -  Real HTTPS with Let's Encrypt
+# =====================================================================
+# Run this on a real server, not on your laptop
+# (Let's Encrypt must be able to reach your server from the internet).
+# =====================================================================
+
+services:
+
+  traefik:
+    image: traefik:v3.8
+    restart: unless-stopped
+    ports:
+      - "80:80"        # needed for the HTTP-01 challenge and the redirect
+      - "443:443"
+      # No 8080 here: never expose an insecure dashboard on a server.
+    volumes:
+      - ./traefik.yml:/etc/traefik/traefik.yml:ro
+      # acme.json lives here. Keep this folder, or Traefik will ask for
+      # new certificates on every restart (and hit rate limits).
+      - ./letsencrypt:/letsencrypt
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+
+  whoami:
+    image: traefik/whoami
+    restart: unless-stopped
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.whoami.rule=Host(`whoami.example.com`)
+      - traefik.http.routers.whoami.entrypoints=websecure
+
+      # The ONLY new label compared with the local setup:
+      # "get a certificate for this router's host from the resolver named le".
+      # Traefik reads the domain from the Host() rule.
+      - traefik.http.routers.whoami.tls.certresolver=le

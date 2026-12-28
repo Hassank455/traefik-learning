@@ -1,0 +1,29 @@
+# =====================================================================
+# dynamic/tls.yml  -  Certificates and TLS settings (File provider)
+# =====================================================================
+# TLS config is DYNAMIC: you can add or replace a certificate
+# without restarting Traefik.
+# =====================================================================
+
+tls:
+  # Certificates Traefik can use. For each request, Traefik picks the one
+  # whose names match the requested host (this is called SNI).
+  certificates:
+    - certFile: /certs/local.pem        # made by mkcert, see README
+      keyFile: /certs/local-key.pem     # the private key: never commit it
+
+  # TLS options: rules for the encrypted connection itself.
+  # "default" applies to every router that does not choose other options.
+  options:
+    default:
+      minVersion: VersionTLS12          # refuse old TLS 1.0 / 1.1
+      sniStrict: true                   # refuse hosts we have no certificate for
+
+http:
+  middlewares:
+    # HSTS: tells the browser "only ever use https for this site".
+    # After the first visit, the browser will not even try http.
+    hsts:
+      headers:
+        stsSeconds: 31536000             # remember for 1 year
+        stsIncludeSubdomains: true

@@ -1,0 +1,42 @@
+# =====================================================================
+# traefik.yml  -  Static configuration (Stage 3: HTTPS on your laptop)
+# =====================================================================
+# New in this stage:
+#   - a second entryPoint "websecure" on port 443
+#   - every http request on port 80 is redirected to https
+# Changes here need a restart:  docker compose restart traefik
+# =====================================================================
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      # Redirect EVERY request on :80 to the websecure entryPoint (https).
+      # This is done once here, so no router needs its own redirect middleware.
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true        # 308 Permanent Redirect (browsers remember it)
+
+  websecure:
+    address: ":443"
+    http:
+      # Turn on TLS for every router on this entryPoint by default.
+      # (Same as adding the label  tls=true  on each router.)
+      tls: {}
+
+providers:
+  docker:
+    exposedByDefault: false
+  file:
+    # dynamic/tls.yml tells Traefik where our certificate files are.
+    directory: /etc/traefik/dynamic
+    watch: true
+
+api:
+  dashboard: true
+  insecure: true        # learning only
+
+log:
+  level: INFO

@@ -3,7 +3,7 @@ acme.json
 letsencrypt/
 
 # Local TLS certificates
-certs/*.pem
+**/certs/*.pem
 *.key
 
 # Secrets
